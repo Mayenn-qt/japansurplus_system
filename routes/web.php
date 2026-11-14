@@ -55,6 +55,8 @@ Route::middleware(['auth', 'role:owner'])->prefix('owner')->group(function () {
     Route::get('/branches', [BranchController::class, 'branch'])->name('owner.branch'); 
     Route::get('/branches/{branch}/operations', [BranchController::class, 'operations'])->name('owner.branch.operations');
     Route::get('/users', [UserController::class, 'user'])->name('owner.user');
+    Route::get('/users/{user}/edit', [UserController::class, 'edit'])->name('owner.users.edit');
+    Route::put('/users/{user}', [UserController::class, 'update'])->name('owner.users.update');
     Route::get('/customers', [CustomerController::class, 'index'])->name('owner.customers');
     Route::post('/customers', [CustomerController::class, 'store'])->name('owner.customers.store');
     Route::put('/customers/{customer}', [CustomerController::class, 'update'])->name('owner.customers.update');

@@ -20,14 +20,11 @@ class StaffSalesController extends Controller
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
         ]);
         $user = Auth::user();
-        
-        // Kunin ang branch_id ng naka-login na staff
-        $branchId = $user->branch_id ?? null;
+        $branchId = $user->branch_id;
+        abort_unless($branchId, 403, 'Your staff account must be assigned to a branch.');
 
         $query = Product::with(['category', 'inventories' => function($q) use ($branchId) {
-            if ($branchId) {
-                $q->where('branch_id', $branchId);
-            }
+            $q->where('branch_id', $branchId);
         }]);
 
         // Search filter
@@ -116,7 +113,8 @@ class StaffSalesController extends Controller
             return back()->withErrors(['cart_data' => 'One or more products no longer exist.']);
         }
 
-        $branchId = Auth::user()->branch_id ?? null;
+        $branchId = Auth::user()->branch_id;
+        abort_unless($branchId, 403, 'Your staff account must be assigned to a branch.');
 
         $items = collect($cart)->map(function ($item) use ($products, $branchId) {
             $productId = (int) ($item['id'] ?? 0);

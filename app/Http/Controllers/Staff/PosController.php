@@ -17,14 +17,11 @@ class PosController extends Controller
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
         ]);
         $user = Auth::user();
-        
-        // Kunin ang branch_id ng naka-login na staff
-        $branchId = $user->branch_id ?? null;
+        $branchId = $user->branch_id;
+        abort_unless($branchId, 403, 'Your staff account must be assigned to a branch.');
 
         $query = Product::with(['category', 'inventories' => function($q) use ($branchId) {
-            if ($branchId) {
-                $q->where('branch_id', $branchId);
-            }
+            $q->where('branch_id', $branchId);
         }]);
 
         // Search by product name, SKU, or location.
@@ -45,12 +42,10 @@ class PosController extends Controller
         }
 
         // Gamitin ang subquery o branch filter direkta sa inventories para sigurado
-        if ($branchId) {
-            $query->whereHas('inventories', function($q) use ($branchId) {
-                $q->where('branch_id', $branchId)
+        $query->whereHas('inventories', function($q) use ($branchId) {
+            $q->where('branch_id', $branchId)
                 ->where('current_stock', '>', 0);
-            });
-        }
+        });
 
         $products = $query->orderBy('sku', 'asc')->paginate(12)->appends($request->query());
         $categories = Category::all();

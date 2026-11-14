@@ -210,16 +210,7 @@
 
                     <!-- FOOTER -->
 
-                    <div class="text-center pt-4 border-top border-light border-opacity-10 mt-4">
-
-                        <small class="text-light opacity-50">
-
-                            © 2026 Ohaiyo Japan Surplus.
-                            All Rights Reserved.
-
-                        </small>
-
-                    </div>
+                   
 
                 </div>
 

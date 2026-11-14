@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Branch;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -30,7 +31,11 @@ class RoleBasedRouteAccessTest extends TestCase
 
     public function test_staff_can_access_staff_routes(): void
     {
-        $staff = User::factory()->create(['role' => 'staff']);
+        $branch = Branch::forceCreate(['branch_name' => 'Test Branch']);
+        $staff = User::factory()->create([
+            'role' => 'staff',
+            'branch_id' => $branch->id,
+        ]);
 
         $this->actingAs($staff)
             ->get(route('staff.products.index'))

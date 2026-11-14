@@ -10,7 +10,13 @@ class EnsureUserHasRole
 {
     public function handle(Request $request, Closure $next, string $role): Response
     {
-        abort_unless($request->user()?->role === $role, Response::HTTP_FORBIDDEN);
+        $user = $request->user();
+        abort_unless($user?->role === $role, Response::HTTP_FORBIDDEN);
+
+        if ($role === 'staff') {
+            abort_unless($user->branch_id, Response::HTTP_FORBIDDEN, 'Your staff account must be assigned to a branch.');
+            $request->session()->put('branch_id', (int) $user->branch_id);
+        }
 
         return $next($request);
     }

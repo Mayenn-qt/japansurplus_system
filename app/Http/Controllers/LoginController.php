@@ -15,12 +15,22 @@ class LoginController extends Controller
         ]);
 
         if (Auth::attempt($credentials)) {
+            $user = Auth::user();
+            if ($user->role === 'staff' && !$user->branch_id) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
 
+                return back()->withErrors(['email' => 'This staff account is not assigned to a branch.']);
+            }
             $request->session()->regenerate();
+            $request->session()->forget('branch_id');
 
-            if (Auth::user()->role == 'owner') {
+            if ($user->role === 'owner') {
                 return redirect('/owner/dashboard');
             }
+
+            $request->session()->put('branch_id', (int) $user->branch_id);
 
             return redirect()->route('staff.sales.pos');
         }

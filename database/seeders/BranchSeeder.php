@@ -2,34 +2,38 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
 use App\Models\Branch;
+use Illuminate\Database\Seeder;
 
 class BranchSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
-        Branch::create([
-            'branch_name' => 'Main Branch',
-            'address' => 'Pangpang',
-            'email' => 'main@ohaiyojapan.com',
-            
-        ]);
+        Branch::updateOrCreate(
+            ['id' => 1],
+            [
+                'branch_name' => 'Sorsogon Branch',
+                'address' => 'Pangpang',
+                'email' => 'sorsogon@ohaiyojapan.com',
+            ]
+        );
 
-        Branch::create([
-            'branch_name' => 'Juban Branch',
-            'address' => 'Juban',
-            'email' => 'juban@ohaiyojapan.com',
-        ]);
+        Branch::updateOrCreate(
+            ['id' => 2],
+            [
+                'branch_name' => 'Juban Branch',
+                'address' => 'Juban',
+                'email' => 'juban@ohaiyojapan.com',
+            ]
+        );
 
-        Branch::create([
-            'branch_name' => 'Masbate Branch',
-            'address' => 'Masbate',
-            'email' => 'masbate@ohaiyojapan.com',
-        ]);
+        Branch::updateOrCreate(
+            ['id' => 3],
+            [
+                'branch_name' => 'Masbate Branch',
+                'address' => 'Masbate',
+                'email' => 'masbate@ohaiyojapan.com',
+            ]
+        );
     }
 }
