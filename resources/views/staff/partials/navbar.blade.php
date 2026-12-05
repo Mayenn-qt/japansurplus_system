@@ -1,4 +1,4 @@
-<div class="app-topbar" style="position: fixed; top: 0; left: 250px; right: 0; height: 70px; background-color: #ffffff; border-bottom: 1px solid #e2e8f0; z-index: 9999; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.01);">
+<div class="app-topbar" style="position: fixed; top: 0; left: 250px; right: 0; height: 70px; background-color: #ffffff; border-bottom: 1px solid #e2e8f0; z-index: 1030; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.01);">
     
     <!-- Left: Hamburger Button (Mobile) -->
     <div style="display: flex; align-items: center; gap: 12px;">

@@ -1,197 +1,357 @@
 @extends('layouts.app')
 
-@section('title', 'SMS Notifications - Ohaiyo Japan Surplus')
+@section('title', 'SMS Announcements - Ohaiyo Japan Surplus')
 
 @section('content')
-    
-    <link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/product.css') }}">
-
-    <!-- Sidebar -->
-    @include('dashboard.sidebar')
-
-    <!-- Top NavBar -->
-    @include('dashboard.topnavbar')
-
-    <div class="content-wrapper">
-        <div class="container-fluid px-4 py-3">
-
-            <!-- Page Header -->
-            <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-                <div>
-                    <h4 class="fw-bold mb-1" style="color: #0f172a; letter-spacing: -0.5px;">SMS Notifications</h4>
-                    <p class="text-muted mb-0" style="font-size: 13.5px;">Manage branch-specific customer broadcasts and track message history.</p>
-                </div>
+    <div class="container-fluid px-0">
+        <div class="mb-4">
+            <div>
+                <h1 class="h4 fw-bold mb-1">SMS Announcements</h1>
+                <p class="text-muted mb-0">Send updates to customers and review recent SMS activity.</p>
             </div>
+        </div>
 
-            <!-- Summary Cards -->
-            <div class="row g-3 mb-4">
-                <div class="col-md-4">
-                    <div class="card border-0 shadow-sm rounded-3 p-3 bg-white">
-                        <span class="text-muted text-uppercase fw-semibold d-block" style="font-size: 11px;">Total Branch Customers</span>
-                        <h4 class="fw-bold text-dark mt-1 mb-0">{{ $customers->count() }} <span class="text-primary fs-6 fw-normal"><i class="fa-solid fa-users ms-1"></i></span></h4>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="card border-0 shadow-sm rounded-3 p-3 bg-white">
-                        <span class="text-muted text-uppercase fw-semibold d-block" style="font-size: 11px;">Messages Sent Today</span>
-                        <h4 class="fw-bold text-dark mt-1 mb-0">35 <span class="text-success fs-6 fw-normal"><i class="fa-solid fa-paper-plane ms-1"></i></span></h4>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="card border-0 shadow-sm rounded-3 p-3 bg-white">
-                        <span class="text-muted text-uppercase fw-semibold d-block" style="font-size: 11px;">Last Announcement</span>
-                        <h4 class="fw-bold text-dark mt-1 mb-0" style="font-size: 15px;">Main Branch Promo</h4>
-                    </div>
-                </div>
+        @if(session('success'))
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                {{ session('success') }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
+        @endif
+        @if(session('warning'))
+            <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                {{ session('warning') }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        @endif
+        @if($errors->any())
+            <div class="alert alert-danger" role="alert">
+                <div class="fw-semibold mb-1">Please check the form:</div>
+                <ul class="mb-0">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
 
-            <!-- Main Layout: Customer Contacts & Compose Message -->
+        @if($smsMode === 'live' && blank(config('services.philsms.api_token')))
+            <div class="alert alert-warning" role="alert">
+                Live mode is selected, but <code>PHILSMS_API_TOKEN</code> is not configured. Messages will be recorded as failed until a token is added.
+            </div>
+        @endif
+
+        <form id="sms-announcement-form" method="POST" action="{{ route('admin.sms.send') }}">
+            @csrf
             <div class="row g-4 mb-4">
-                
-                <!-- Left Panel: Customer Contacts Selection with Branch Filtering -->
                 <div class="col-lg-7">
-                    <div class="card border-0 shadow-sm rounded-3 h-100 bg-white overflow-hidden">
-                        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
-                            <h6 class="fw-bold text-dark m-0">Customer Contacts</h6>
-                            
-                            <!-- Branch Filter & Search Controls -->
-                            <div class="d-flex align-items-center gap-2">
-                                <div class="input-group input-group-sm" style="width: 150px;">
-                                    <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-magnifying-glass text-muted" style="font-size: 11px;"></i></span>
-                                    <input type="text" class="form-control border-start-0 ps-0" placeholder="Search..." style="font-size: 12px;">
+                    <section class="card border-0 shadow-sm h-100">
+                        <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div>
+                                <h2 class="h6 fw-bold mb-1">Choose customers</h2>
+                                <p class="small text-muted mb-0">
+                                    <span id="selected-customer-count" aria-live="polite">{{ count(old('customer_ids', [])) }}</span>
+                                    selected of {{ $customers->count() }}
+                                </p>
+                            </div>
+                            <div class="d-flex flex-wrap align-items-center gap-3">
+                                <div class="input-group input-group-sm" style="width: min(100%, 240px);">
+                                    <span class="input-group-text bg-white">
+                                        <i class="fa-solid fa-magnifying-glass text-muted" aria-hidden="true"></i>
+                                    </span>
+                                    <input
+                                        type="search"
+                                        class="form-control"
+                                        id="customer-search"
+                                        placeholder="Search name, phone, branch"
+                                        aria-label="Filter customer list"
+                                    >
                                 </div>
-                                <select class="form-select form-select-sm text-dark fw-medium" style="width: 140px; font-size: 12px;">
-                                    <option value="all">All Branches</option>
-                                    @foreach($branches as $branch)
-                                        <option value="{{ $branch->id }}">{{ $branch->branch_name }}</option>
-                                    @endforeach
-                                </select>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="selectAllCustomers">
+                                    <label class="form-check-label small fw-semibold" for="selectAllCustomers">Select visible</label>
+                                </div>
                             </div>
                         </div>
-
-                        <!-- Customer Table -->
-                        <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
-                            <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
-                                <thead class="bg-light text-muted text-uppercase" style="font-size: 10px; letter-spacing: 0.5px;">
+                        <div class="table-responsive" style="max-height: 420px; overflow-y: auto;">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light position-sticky top-0">
                                     <tr>
-                                        <th class="ps-3 py-2.5" style="width: 40px;">
-                                            <input class="form-check-input" type="checkbox" checked id="selectAll">
-                                        </th>
-                                        <th class="py-2.5">Customer</th>
-                                        <th class="py-2.5">Mobile Number</th>
-                                        <th class="pe-3 py-2.5">Branch</th>
+                                        <th scope="col" class="ps-3" style="width: 48px;">Select</th>
+                                        <th scope="col">Customer</th>
+                                        <th scope="col">Phone</th>
+                                        <th scope="col">Branch</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @forelse($customers as $customer)
-                                        <tr>
-                                            <td class="ps-3"><input class="form-check-input" type="checkbox" name="customer_ids[]" value="{{ $customer->id }}"></td>
-                                            <td class="fw-medium text-dark">{{ $customer->name }}</td>
-                                            <td class="text-muted">{{ $customer->phone }}</td>
-                                            <td class="pe-3"><span class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle px-2 py-1" style="font-size: 11px;">{{ $customer->branch->branch_name ?? 'All Branches' }}</span></td>
+                                        <tr
+                                            class="customer-row"
+                                            data-customer-search="{{ \Illuminate\Support\Str::lower($customer->name . ' ' . $customer->phone . ' ' . ($customer->branch?->branch_name ?? '')) }}"
+                                        >
+                                            <td class="ps-3">
+                                                <input
+                                                    class="form-check-input customer-recipient"
+                                                    type="checkbox"
+                                                    name="customer_ids[]"
+                                                    value="{{ $customer->id }}"
+                                                    @checked(in_array($customer->id, old('customer_ids', [])))
+                                                    aria-label="Select {{ $customer->name }}"
+                                                >
+                                            </td>
+                                            <td class="fw-semibold">{{ $customer->name }}</td>
+                                            <td>{{ $customer->phone }}</td>
+                                            <td class="text-muted">{{ $customer->branch?->branch_name ?? 'Unassigned' }}</td>
                                         </tr>
                                     @empty
-                                        <tr><td colspan="4" class="text-center py-4 text-muted">No customer contacts available. Add contacts from the Customers page.</td></tr>
+                                        <tr>
+                                            <td colspan="4" class="text-center text-muted py-5">
+                                                No customer contacts with phone numbers found.
+                                            </td>
+                                        </tr>
                                     @endforelse
+                                    <tr id="customer-no-results" class="d-none">
+                                        <td colspan="4" class="text-center text-muted py-4">No matching customers.</td>
+                                    </tr>
                                 </tbody>
                             </table>
                         </div>
-                    </div>
+                    </section>
                 </div>
 
-                <!-- Right Panel: Compose Message & Preview -->
                 <div class="col-lg-5">
-                    <div class="card border-0 shadow-sm rounded-3 p-4 bg-white h-100">
-                        <h6 class="fw-bold text-dark mb-3 pb-2 border-bottom">Compose Message</h6>
-                        
-                        <form>
-                            <!-- Target Branch Indicator / Selection -->
-                            <div class="mb-3">
-                                <label class="form-label text-muted small fw-semibold">Target Branch Scope</label>
-                                <select class="form-select form-select-sm" style="border-radius: 8px;">
-                                    <option value="main" selected>Main Branch Only</option>
-                                    <option value="juban">Juban Branch Only</option>
-                                    <option value="masbate">Masbate Branch Only</option>
-                                    <option value="all">All Branches (Global Broadcast)</option>
-                                </select>
+                    <section class="card border-0 shadow-sm h-100">
+                        <div class="card-body">
+                            <h2 class="h6 fw-bold mb-3">Compose announcement</h2>
+
+                            <label for="sms-message" class="form-label fw-semibold">Message</label>
+                            <textarea
+                                id="sms-message"
+                                name="message"
+                                class="form-control @error('message') is-invalid @enderror"
+                                rows="5"
+                                maxlength="160"
+                                required
+                                placeholder="Write an announcement (up to 160 characters)..."
+                            >{{ old('message') }}</textarea>
+                            <div class="d-flex justify-content-between mt-1">
+                                <span class="small text-muted">Maximum 160 characters</span>
+                                <span class="small text-muted" aria-live="polite"><span id="sms-character-count">0</span>/160</span>
+                            </div>
+                            <div
+                                class="progress mt-2"
+                                style="height: 6px;"
+                                role="progressbar"
+                                aria-label="SMS message character limit"
+                                aria-valuemin="0"
+                                aria-valuemax="160"
+                                aria-valuenow="0"
+                                id="sms-character-progress"
+                            >
+                                <div class="progress-bar bg-secondary" id="sms-character-progress-bar" style="width: 0%; transition: width 0.2s ease;"></div>
                             </div>
 
-                            <!-- Title Field -->
-                            <div class="mb-3">
-                                <label class="form-label text-muted small fw-semibold">Title</label>
-                                <input type="text" class="form-control form-control-sm" value="Main Branch Arrival Announcement" style="border-radius: 8px;">
-                            </div>
-
-                            <!-- Message Content -->
-                            <div class="mb-3">
-                                <label class="form-label text-muted small fw-semibold">Message</label>
-                                <textarea class="form-control form-control-sm" rows="4" style="border-radius: 8px; resize: none;">📢 MAIN BRANCH UPDATE!
-
-New Japanese appliances are now available. Drop by our store today!</textarea>
-                                <div class="d-flex justify-content-between mt-1 text-muted" style="font-size: 11px;">
-                                    <span>Character counter:</span>
-                                    <span class="fw-semibold text-dark">114 / 160</span>
+                            <div class="mt-3">
+                                <span class="form-label fw-semibold d-block mb-2">Quick templates</span>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <button
+                                        type="button"
+                                        class="btn btn-sm btn-outline-secondary sms-template"
+                                        data-template="New container arrival! Fresh Japanese surplus items are now available at Ohaiyo Japan Surplus. Visit your branch today."
+                                    >New Container Arrival</button>
+                                    <button
+                                        type="button"
+                                        class="btn btn-sm btn-outline-secondary sms-template"
+                                        data-template="Branch promo! Visit Ohaiyo Japan Surplus this week and check out our latest special offers on selected items."
+                                    >Branch Promo</button>
                                 </div>
                             </div>
 
-                            <!-- SMS Preview Box -->
-                            <div class="mb-4 p-3 bg-light rounded-3 border">
-                                <span class="text-muted fw-semibold d-block mb-1" style="font-size: 11px;"><i class="fa-solid fa-mobile-screen-button me-1"></i> SMS Preview</span>
-                                <div class="bg-white p-2.5 rounded border text-dark" style="font-size: 12.5px; line-height: 1.4;">
-                                    <strong class="d-block text-secondary mb-1" style="font-size: 11px;">Ohaiyo Japan Surplus - Main</strong>
-                                    📢 MAIN BRANCH UPDATE!<br>
-                                    New Japanese appliances are now available.<br>
-                                    Drop by our store today!
-                                </div>
-                            </div>
+                            <hr class="my-4">
 
-                            <!-- Action Buttons -->
-                            <div class="d-flex gap-2">
-                                <button type="button" class="btn btn-outline-secondary btn-sm w-50 py-2" style="border-radius: 8px; font-size: 12.5px;">
-                                    <i class="fa-regular fa-floppy-disk me-1"></i> Save Draft
-                                </button>
-                                <button type="submit" class="btn btn-dark btn-sm w-50 py-2 shadow-sm" style="border-radius: 8px; background-color: #0f172a; font-size: 12.5px;">
-                                    <i class="fa-solid fa-paper-plane me-1"></i> Send SMS
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
+                            <label for="manual-phone" class="form-label fw-semibold">Or enter a phone number</label>
+                            <input
+                                id="manual-phone"
+                                type="tel"
+                                name="phone_number"
+                                value="{{ old('phone_number') }}"
+                                class="form-control @error('phone_number') is-invalid @enderror"
+                                placeholder="09XXXXXXXXX"
+                                autocomplete="tel"
+                            >
+                            <div class="form-text">For a one-off test or additional recipient. Numbers starting with 09 are normalized automatically.</div>
 
-            </div>
-
-            <!-- SMS History Section -->
-            <div class="card border-0 shadow-sm rounded-3 overflow-hidden bg-white mb-4">
-                <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-                    <h6 class="fw-bold text-dark m-0">SMS History</h6>
-                    <span class="badge bg-light text-dark border" style="font-size: 11px;">Main Branch Logs</span>
-                </div>
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
-                        <thead class="bg-light text-muted text-uppercase" style="font-size: 10px; letter-spacing: 0.5px;">
-                            <tr>
-                                <th class="ps-3 py-2.5">Date</th>
-                                <th class="py-2.5">Title</th>
-                                <th class="py-2.5">Branch Scope</th>
-                                <th class="py-2.5">Recipients</th>
-                                <th class="pe-3 py-2.5">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td class="ps-3 text-muted">Aug 7, 2026</td>
-                                <td class="fw-medium text-dark">Main Branch Promo Alert</td>
-                                <td><span class="badge bg-light text-dark border" style="font-size: 11px;">Main Branch</span></td>
-                                <td>120 customers</td>
-                                <td class="pe-3"><span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1" style="font-weight: 500;">Delivered</span></td>
-                            </tr>
-                        </tbody>
-                    </table>
+                            <p class="small text-muted mt-3 mb-0">
+                                Send announcements only to customers who have agreed to receive SMS updates.
+                            </p>
+                            <button type="submit" class="btn btn-danger btn-lg w-100 mt-3" id="send-sms-button">
+                                <span class="spinner-border spinner-border-sm me-2 d-none" id="send-sms-spinner" aria-hidden="true"></span>
+                                <i class="fa-solid fa-paper-plane me-2" id="send-sms-icon" aria-hidden="true"></i>
+                                <span id="send-sms-label">Send SMS</span>
+                            </button>
+                        </div>
+                    </section>
                 </div>
             </div>
+        </form>
 
-        </div>
+        <section class="card border-0 shadow-sm overflow-hidden">
+            <div class="card-header bg-white py-3">
+                <h2 class="h6 fw-bold mb-0">SMS Broadcast History / Logs</h2>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col" class="ps-3">Date / Time</th>
+                            <th scope="col">Recipient</th>
+                            <th scope="col">Phone Number</th>
+                            <th scope="col">Message</th>
+                            <th scope="col" class="pe-3">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($smsLogs as $smsLog)
+                            @php
+                                $statusClass = match ($smsLog->status) {
+                                    'Sent' => 'text-bg-success',
+                                    'Simulated' => 'text-bg-secondary',
+                                    'Failed' => 'text-bg-danger',
+                                    default => 'text-bg-light',
+                                };
+                            @endphp
+                            <tr>
+                                <td class="ps-3 text-nowrap">{{ $smsLog->created_at?->format('M d, Y g:i A') }}</td>
+                                <td>{{ $smsLog->recipient_name ?: 'Manual recipient' }}</td>
+                                <td class="text-nowrap">{{ $smsLog->phone_number }}</td>
+                                <td style="min-width: 240px;">{{ $smsLog->message }}</td>
+                                <td class="pe-3"><span class="badge {{ $statusClass }}">{{ $smsLog->status }}</span></td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-5">No SMS announcements have been recorded yet.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
     </div>
+@endsection
+
+@section('scripts')
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const selectAll = document.getElementById('selectAllCustomers');
+            const recipients = Array.from(document.querySelectorAll('.customer-recipient'));
+            const customerRows = Array.from(document.querySelectorAll('.customer-row'));
+            const customerSearch = document.getElementById('customer-search');
+            const noCustomerResults = document.getElementById('customer-no-results');
+            const selectedCustomerCount = document.getElementById('selected-customer-count');
+            const message = document.getElementById('sms-message');
+            const characterCount = document.getElementById('sms-character-count');
+            const characterProgress = document.getElementById('sms-character-progress');
+            const characterProgressBar = document.getElementById('sms-character-progress-bar');
+
+            if (selectAll) {
+                selectAll.addEventListener('change', function () {
+                    customerRows.forEach(function (row) {
+                        if (!row.classList.contains('d-none')) {
+                            row.querySelector('.customer-recipient').checked = selectAll.checked;
+                        }
+                    });
+                    updateSelectionState();
+                });
+            }
+
+            function updateSelectionState() {
+                const visibleRecipients = customerRows
+                    .filter(function (row) {
+                        return !row.classList.contains('d-none');
+                    })
+                    .map(function (row) {
+                        return row.querySelector('.customer-recipient');
+                    });
+                const visibleSelected = visibleRecipients.filter(function (recipient) {
+                    return recipient.checked;
+                }).length;
+
+                if (selectAll) {
+                    selectAll.checked = visibleRecipients.length > 0 && visibleSelected === visibleRecipients.length;
+                    selectAll.indeterminate = visibleSelected > 0 && visibleSelected < visibleRecipients.length;
+                    selectAll.disabled = visibleRecipients.length === 0;
+                }
+
+                if (selectedCustomerCount) {
+                    selectedCustomerCount.textContent = recipients.filter(function (recipient) {
+                        return recipient.checked;
+                    }).length;
+                }
+            }
+
+            recipients.forEach(function (recipient) {
+                recipient.addEventListener('change', updateSelectionState);
+            });
+
+            if (customerSearch) {
+                customerSearch.addEventListener('input', function () {
+                    const searchTerm = customerSearch.value.trim().toLocaleLowerCase();
+
+                    customerRows.forEach(function (row) {
+                        const matches = row.dataset.customerSearch.includes(searchTerm);
+                        row.classList.toggle('d-none', !matches);
+                    });
+
+                    if (noCustomerResults) {
+                        noCustomerResults.classList.toggle('d-none', customerRows.some(function (row) {
+                            return !row.classList.contains('d-none');
+                        }));
+                    }
+
+                    updateSelectionState();
+                });
+            }
+
+            if (message && characterCount && characterProgress && characterProgressBar) {
+                const updateCharacterCount = function () {
+                    const length = Array.from(message.value).length;
+                    const percentage = Math.min((length / 160) * 100, 100);
+
+                    characterCount.textContent = length;
+                    characterProgress.setAttribute('aria-valuenow', length);
+                    characterProgressBar.style.width = percentage + '%';
+                    characterProgressBar.classList.toggle('bg-warning', length >= 130 && length < 160);
+                    characterProgressBar.classList.toggle('bg-danger', length >= 160);
+                    characterProgressBar.classList.toggle('bg-secondary', length < 130);
+                };
+                message.addEventListener('input', updateCharacterCount);
+                updateCharacterCount();
+            }
+
+            document.querySelectorAll('.sms-template').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    if (!message) return;
+                    message.value = button.dataset.template;
+                    message.dispatchEvent(new Event('input'));
+                    message.focus();
+                });
+            });
+
+            const sendForm = document.getElementById('sms-announcement-form');
+            const sendButton = document.getElementById('send-sms-button');
+            const sendSpinner = document.getElementById('send-sms-spinner');
+            const sendIcon = document.getElementById('send-sms-icon');
+            const sendLabel = document.getElementById('send-sms-label');
+
+            if (sendForm && sendButton) {
+                sendForm.addEventListener('submit', function () {
+                    sendButton.disabled = true;
+                    if (sendSpinner) sendSpinner.classList.remove('d-none');
+                    if (sendIcon) sendIcon.classList.add('d-none');
+                    if (sendLabel) sendLabel.textContent = 'Sending...';
+                });
+            }
+
+            updateSelectionState();
+        });
+    </script>
 @endsection

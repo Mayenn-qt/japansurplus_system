@@ -70,8 +70,8 @@ Route::middleware(['auth', 'role:owner'])->prefix('owner')->group(function () {
     Route::get('/reports/branch/export', [BranchReportController::class, 'exportBranchReport'])->name('owner.reports.branchreport.export');
     Route::get('/reports/branch', [BranchReportController::class, 'branchReport'])->name('owner.reports.branchreport');
 
-    // Communication (SMS Notifications)
-    Route::get('/sms', [SmsController::class, 'smsIndex'])->name('owner.sms');
+    // Keep the previous owner URL available as a redirect.
+    Route::redirect('/sms', '/admin/sms')->name('owner.sms');
 
     // System (Settings)
     Route::get('/settings', [SettingController::class, 'setting'])->name('owner.settings');
@@ -79,6 +79,11 @@ Route::middleware(['auth', 'role:owner'])->prefix('owner')->group(function () {
     // Additional Account & Sales Recording
     Route::get('/sales-recording', [SalesController::class, 'index'])->name('owner.salesrecording');
     Route::get('/profile', [ProductController::class, 'profile'])->name('owner.profile');
+});
+
+Route::middleware(['auth', 'role:owner'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/sms', [SmsController::class, 'index'])->name('sms.index');
+    Route::post('/sms/send', [SmsController::class, 'send'])->name('sms.send');
 });
 
 

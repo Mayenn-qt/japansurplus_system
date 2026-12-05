@@ -1,165 +1,268 @@
 @extends('layouts.app')
 
-@section('title', 'Product Management - Ohaiyo Japan Surplus')
+@section('title', 'Product Catalog - Ohaiyo Japan Surplus')
 
 @section('content')
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}">
-
-    @include('staff.partials.sidebar')
-    @include('staff.partials.navbar')
-
-    <!-- Responsive Styling: List style sa Desktop, Square Cards sa Mobile -->
     <style>
-        @media (max-width: 767.98px) {
-            .desktop-view-container { display: none !important; }
-            .mobile-square-container { display: flex !important; }
+        .staff-catalog-pagination .page-link {
+            color: #6c757d;
         }
-        @media (min-width: 768px) {
-            .desktop-view-container { display: block !important; }
-            .mobile-square-container { display: none !important; }
+
+        .staff-catalog-pagination .page-link:hover,
+        .staff-catalog-pagination .page-link:focus {
+            color: #495057;
+            background-color: #f1f3f5;
+            border-color: #dee2e6;
+            box-shadow: 0 0 0 0.25rem rgba(108, 117, 125, 0.2);
+        }
+
+        .staff-catalog-pagination .page-item.active .page-link {
+            color: #fff;
+            background-color: #6c757d;
+            border-color: #6c757d;
+        }
+
+        .staff-catalog-pagination .page-item.disabled .page-link {
+            color: #adb5bd;
         }
     </style>
 
-    <!-- Japanese Warm Neutral Minimalist Background -->
-    <div style="background-color: #ffffff; min-height: calc(100vh - 70px); padding: 20px; font-family: 'Inter', sans-serif;">
-        
-        <!-- Header & Actions -->
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <div>
-                <h4 class="fw-bold m-0" style="color: #2c2925;">Product Inventory</h4>
-                <p class="small m-0" style="color: #8c857b;">Manage and monitor Japan surplus item stocks for your branch.</p>
-            </div>
+    <div class="container-fluid px-0">
+        <div class="mb-4">
+            <h1 class="h4 fw-bold mb-1">Product Catalog</h1>
+            <p class="text-muted mb-0">Browse product details and check availability at your branch.</p>
         </div>
 
-        <!-- Search & Filter Card -->
-        <form method="GET" action="{{ route('staff.products.index') }}" class="card border-0 shadow-sm p-3 bg-white mb-4" style="border-radius: 20px !important; border: 1px solid #f0ece1 !important;">
-            <div class="d-flex flex-column flex-md-row gap-3 justify-content-between align-items-center">
-                <div class="input-group" style="max-width: 350px;">
-                    <span class="input-group-text border-end-0 text-muted" style="background-color: #f7f5f0; border-color: #f0ece1; border-radius: 12px 0 0 12px;">
-                        <i class="fa-solid fa-magnifying-glass" style="color: #e2062c;"></i>
-                    </span>
-                    <input type="text" name="search" value="{{ request('search') }}" class="form-control border-start-0 shadow-none text-dark" placeholder="Search product or SKU..." style="font-size: 13px; background-color: #f7f5f0; border-color: #f0ece1; border-radius: 0 12px 12px 0;" onchange="this.form.submit()">
+        <form method="GET" action="{{ route('staff.products.index') }}" class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <div class="row g-2 align-items-end">
+                    <div class="col-12 col-md-5">
+                        <label for="product-search" class="form-label small fw-semibold">Product name or SKU</label>
+                        <input
+                            id="product-search"
+                            type="search"
+                            name="search"
+                            value="{{ request('search') }}"
+                            class="form-control"
+                            placeholder="Search products or SKU..."
+                        >
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label for="product-category" class="form-label small fw-semibold">Category</label>
+                        <select id="product-category" name="category_id" class="form-select">
+                            <option value="">All categories</option>
+                            @foreach($categories as $category)
+                                <option value="{{ $category->id }}" @selected(request('category_id') == $category->id)>
+                                    {{ $category->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label for="product-location" class="form-label small fw-semibold">Storage location</label>
+                        <input
+                            id="product-location"
+                            type="search"
+                            name="location"
+                            value="{{ request('location') }}"
+                            class="form-control"
+                            placeholder="e.g. Cabinet 3"
+                        >
+                    </div>
+                    <div class="col-12 col-md-1 d-grid">
+                        <button type="submit" class="btn btn-danger" aria-label="Apply product filters">
+                            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                        </button>
+                    </div>
                 </div>
-                <div class="d-flex gap-2 w-100 w-md-auto">
-                    <select name="category_id" class="form-select form-select-sm text-dark fw-semibold py-2 px-3" style="font-size: 13px; border-radius: 12px; background-color: #f7f5f0; border: 1px solid #f0ece1; color: #2c2925 !important;" onchange="this.form.submit()">
-                        <option value="">All Categories</option>
-                        @foreach($categories ?? [] as $cat)
-                            <option value="{{ $cat->id }}" {{ request('category_id') == $cat->id ? 'selected' : '' }}>
-                                {{ $cat->name }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
+                @if(request()->anyFilled(['search', 'category_id', 'location']))
+                    <div class="mt-3">
+                        <a href="{{ route('staff.products.index') }}" class="small text-decoration-none">Clear filters</a>
+                    </div>
+                @endif
             </div>
         </form>
 
-        <!-- 1. DESKTOP VIEW: Table / List Style -->
-        <div class="desktop-view-container card border-0 shadow-sm bg-white overflow-hidden" style="border-radius: 20px !important; border: 1px solid #f0ece1 !important;">
-            <div class="table-responsive">
-                <table class="table align-middle mb-0" style="font-size: 13px;">
-                    <thead style="font-size: 11px; text-transform: uppercase; background-color: #f7f5f0; color: #8c857b !important;">
-                        <tr>
-                            <th class="py-3 px-4">Image</th>
-                            <th class="py-3">Product</th>
-                            <th class="py-3">Location</th>
-                            <th class="py-3">Price</th>
-                            <th class="py-3 text-center">Stock</th>
-                            <th class="py-3 text-end px-4">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($products as $product)
-                            @php
-                                $stockRecord = $product->inventories->first();
-                                $currentStock = (int) ($stockRecord?->current_stock ?? 0);
-                            @endphp
-                            <tr style="border-color: #f0ece1;">
-                                <td class="py-3 px-4">
-                                    <div class="rounded-3 overflow-hidden d-flex align-items-center justify-content-center" style="width: 68px; height: 68px; background-color: #f7f5f0;">
-                                        @if($product->image)
-                                            <img src="{{ asset('images/products/' . basename($product->image)) }}" alt="{{ $product->name }}" style="width: 100%; height: 100%; object-fit: cover;">
-                                        @else
-                                            <i class="fa-solid fa-image text-muted" aria-hidden="true" style="font-size: 18px;"></i>
-                                        @endif
-                                    </div>
-                                </td>
-                                <td class="py-3">
-                                    <span class="fw-bold d-block" style="color: #2c2925;">{{ $product->name }}</span>
-                                    <span class="small" style="color: #8c857b;">{{ $product->category?->name ?? 'Uncategorized' }}</span>
-                                </td>
-                                <td class="py-3" style="color: #8c857b;">{{ $product->location ?? 'Not specified' }}</td>
-                                <td class="py-3 fw-semibold" style="color: #e2062c;">₱{{ number_format($product->price, 2) }}</td>
-                                <td class="py-3 text-center">
-                                    <span class="badge bg-light text-dark border px-2.5 py-1">{{ $currentStock }} units</span>
-                                </td>
-                                <td class="py-3 text-end px-4">
-                                    <a href="{{ route('staff.products.show', $product->id) }}" class="btn btn-sm text-white px-3 py-1.5 fw-semibold shadow-sm text-decoration-none d-inline-flex align-items-center gap-1 border-0" style="border-radius: 10px; font-size: 12px; background-color: #e2062c;">
-                                        <i class="fa-solid fa-eye" style="font-size: 11px;"></i> View
-                                    </a>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6" class="text-center py-5" style="color: #8c857b;">No products found for your branch.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <!-- 2. MOBILE VIEW: Square Cards Grid Style -->
-        <div class="mobile-square-container row g-2">
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3">
             @forelse($products as $product)
                 @php
-                    $stockRecord = $product->inventories->first();
-                    $currentStock = (int) ($stockRecord?->current_stock ?? 0);
+                    $primaryImage = $product->image ?: $product->images->first()?->image;
+                    $galleryImages = collect();
+                    if ($product->image) {
+                        $galleryImages->push($product->image);
+                    }
+                    foreach ($product->images as $productImage) {
+                        $galleryImages->push($productImage->image);
+                    }
+                    $currentStock = (int) $product->inventories->sum('current_stock');
+                    $detailModalId = 'product-details-' . $product->id;
                 @endphp
-                <div class="col-6">
-                    <div class="card border-0 shadow-sm p-2 bg-white h-100 position-relative d-flex flex-column justify-content-between" style="border-radius: 16px !important; border: 1px solid #f0ece1 !important;">
-                        
-                        <!-- Badge -->
-                        <div class="position-absolute top-0 end-0 m-2 z-2">
-                            <span class="badge bg-light text-dark border px-1.5 py-0.5" style="font-size: 8.5px;">{{ $currentStock }} in stock</span>
-                        </div>
-
-                        <!-- Image Box -->
-                        <div class="rounded-3 overflow-hidden d-flex align-items-center justify-content-center mb-2" style="height: 135px; background-color: #f7f5f0;">
-                            @if($product->image)
-                                <img src="{{ asset('images/products/' . basename($product->image)) }}" alt="{{ $product->name }}" style="width: 100%; height: 100%; object-fit: cover;">
+                <div class="col">
+                    <article class="card h-100 border-0 shadow-sm overflow-hidden">
+                        <div class="ratio ratio-4x3 bg-light">
+                            @if($primaryImage)
+                                <img
+                                    src="{{ asset('images/products/' . basename($primaryImage)) }}"
+                                    alt="{{ $product->name }}"
+                                    class="w-100 h-100 object-fit-cover"
+                                >
                             @else
-                                <i class="fa-solid fa-image text-muted" aria-hidden="true" style="font-size: 20px;"></i>
+                                <div class="d-flex align-items-center justify-content-center text-secondary">
+                                    <i class="fa-regular fa-image fa-2x" aria-hidden="true"></i>
+                                    <span class="visually-hidden">No product photo available</span>
+                                </div>
                             @endif
                         </div>
-
-                        <!-- Details -->
-                        <div class="mb-2">
-                            <h6 class="fw-bold mb-1 text-truncate" style="font-size: 12px; color: #2c2925;">{{ $product->name }}</h6>
-                            <span class="d-block text-truncate" style="font-size: 10px; color: #8c857b;">{{ $product->category?->name ?? 'Uncategorized' }}</span>
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <h2 class="h6 fw-bold mb-0">{{ $product->name }}</h2>
+                                <span class="badge {{ $currentStock > 0 ? 'text-bg-secondary' : 'text-bg-danger' }} flex-shrink-0">
+                                    {{ $currentStock }} in stock
+                                </span>
+                            </div>
+                            <p class="small text-muted mb-2">{{ $product->category?->name ?? 'Uncategorized' }}</p>
+                            <p class="fw-bold text-danger mb-3">₱{{ number_format($product->price, 2) }}</p>
+                            <button
+                                type="button"
+                                class="btn btn-outline-secondary mt-auto"
+                                data-bs-toggle="modal"
+                                data-bs-target="#{{ $detailModalId }}"
+                            >
+                                View Details
+                            </button>
                         </div>
+                    </article>
+                </div>
 
-                        <!-- Price & Button -->
-                        <div class="d-flex justify-content-between align-items-center pt-2 border-top" style="border-color: #f7f5f0 !important;">
-                            <span class="fw-bold" style="font-size: 12px; color: #e2062c;">₱{{ number_format($product->price, 2) }}</span>
-                            <a href="{{ route('staff.products.show', $product->id) }}" class="btn btn-sm text-white px-2.5 py-1 fw-semibold shadow-sm border-0 text-decoration-none" style="border-radius: 8px; font-size: 10.5px; background-color: #e2062c;">
-                                View
-                            </a>
+                <div class="modal fade" id="{{ $detailModalId }}" tabindex="-1" aria-labelledby="{{ $detailModalId }}-label" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+                        <div class="modal-content border-0 shadow">
+                            <div class="modal-header">
+                                <h2 class="modal-title fs-5 fw-bold" id="{{ $detailModalId }}-label">{{ $product->name }}</h2>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="row g-4">
+                                    <div class="col-md-6">
+                                        <div class="ratio ratio-4x3 rounded bg-light overflow-hidden">
+                                            @if($primaryImage)
+                                                <img
+                                                    src="{{ asset('images/products/' . basename($primaryImage)) }}"
+                                                    alt="{{ $product->name }}"
+                                                    class="w-100 h-100 object-fit-cover"
+                                                    data-product-main-image
+                                                >
+                                            @else
+                                                <div class="d-flex align-items-center justify-content-center text-secondary">
+                                                    <i class="fa-regular fa-image fa-3x" aria-hidden="true"></i>
+                                                    <span class="visually-hidden">No product photo available</span>
+                                                </div>
+                                            @endif
+                                        </div>
+                                        @if($galleryImages->isNotEmpty())
+                                            <div class="d-flex flex-wrap gap-2 mt-2">
+                                                @foreach($galleryImages as $imageIndex => $imagePath)
+                                                    <button
+                                                        type="button"
+                                                        class="btn p-0 rounded border border-2 {{ $imageIndex === 0 ? 'border-danger-subtle' : 'border-secondary-subtle' }}"
+                                                        data-product-photo
+                                                        data-src="{{ asset('images/products/' . basename($imagePath)) }}"
+                                                        data-alt="{{ $product->name }} photo {{ $imageIndex + 1 }}"
+                                                        aria-label="Show photo {{ $imageIndex + 1 }} of {{ $galleryImages->count() }}"
+                                                        aria-pressed="{{ $imageIndex === 0 ? 'true' : 'false' }}"
+                                                    >
+                                                        <img
+                                                            src="{{ asset('images/products/' . basename($imagePath)) }}"
+                                                            alt=""
+                                                            class="rounded object-fit-cover"
+                                                            width="64"
+                                                            height="64"
+                                                        >
+                                                    </button>
+                                                @endforeach
+                                            </div>
+                                        @endif
+                                    </div>
+                                    <div class="col-md-6">
+                                        <dl class="row mb-0">
+                                            <dt class="col-5 text-muted fw-normal">Category</dt>
+                                            <dd class="col-7">{{ $product->category?->name ?? 'Uncategorized' }}</dd>
+
+                                            <dt class="col-5 text-muted fw-normal">Storage location</dt>
+                                            <dd class="col-7">{{ $product->location ?: 'Not specified' }}</dd>
+
+                                            <dt class="col-5 text-muted fw-normal">Added to catalog</dt>
+                                            <dd class="col-7">{{ $product->created_at?->format('M d, Y') ?? 'Not recorded' }}</dd>
+
+                                            <dt class="col-5 text-muted fw-normal">Condition</dt>
+                                            <dd class="col-7">{{ $product->condition ?: 'Not specified' }}</dd>
+
+                                            <dt class="col-5 text-muted fw-normal">Price</dt>
+                                            <dd class="col-7 fw-bold text-danger">₱{{ number_format($product->price, 2) }}</dd>
+                                        </dl>
+
+                                        <h3 class="h6 fw-bold mt-3">Stock by branch</h3>
+                                        @forelse($product->inventories as $inventory)
+                                            <div class="d-flex justify-content-between border-bottom py-2">
+                                                <span>{{ $inventory->branch?->branch_name ?? 'Branch' }}</span>
+                                                <span class="fw-semibold">{{ (int) $inventory->current_stock }} units</span>
+                                            </div>
+                                        @empty
+                                            <p class="text-muted mb-0">No stock record for this branch.</p>
+                                        @endforelse
+
+                                        @if($product->remarks)
+                                            <h3 class="h6 fw-bold mt-3">Notes</h3>
+                                            <p class="text-muted mb-0">{{ $product->remarks }}</p>
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                            </div>
                         </div>
-
                     </div>
                 </div>
             @empty
-                <div class="col-12 text-center py-4 bg-white rounded-4 shadow-sm" style="border-radius: 16px !important; border: 1px solid #f0ece1 !important;">
-                    <p class="mb-0 small" style="color: #8c857b;">No products found for your branch.</p>
+                <div class="col-12">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-body text-center py-5">
+                            <p class="fw-semibold mb-1">No products found</p>
+                            <p class="text-muted mb-0">Try changing or clearing your filters.</p>
+                        </div>
+                    </div>
                 </div>
             @endforelse
         </div>
 
-        <!-- Pagination Links -->
-        <div class="mt-4">
+        <div class="staff-catalog-pagination mt-4">
             {{ $products->links() }}
         </div>
-
     </div>
+@endsection
+
+@section('scripts')
+    <script>
+        document.addEventListener('click', function (event) {
+            const thumbnail = event.target.closest('[data-product-photo]');
+            if (!thumbnail) return;
+
+            const modal = thumbnail.closest('.modal');
+            if (!modal) return;
+
+            const mainImage = modal.querySelector('[data-product-main-image]');
+            if (!mainImage) return;
+
+            mainImage.src = thumbnail.dataset.src;
+            mainImage.alt = thumbnail.dataset.alt;
+
+            modal.querySelectorAll('[data-product-photo]').forEach(function (button) {
+                const isActive = button === thumbnail;
+                button.classList.toggle('border-danger-subtle', isActive);
+                button.classList.toggle('border-secondary-subtle', !isActive);
+                button.setAttribute('aria-pressed', String(isActive));
+            });
+        });
+    </script>
 @endsection

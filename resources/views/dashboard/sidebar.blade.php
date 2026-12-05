@@ -115,9 +115,9 @@
             <ul class="nav flex-column gap-1 mb-3">
 
                 <li class="nav-item">
-                        <a class="{{ request()->routeIs('owner.sms') ? 'sidebar-link-active' : 'sidebar-link' }}" href="{{ route('owner.sms') }}">
+                        <a class="{{ request()->routeIs('admin.sms.*') ? 'sidebar-link-active' : 'sidebar-link' }}" href="{{ route('admin.sms.index') }}">
                             <i class="fa-solid fa-comment-sms sidebar-icon text-muted"></i>
-                        SMS Notifications
+                        SMS Announcements
                     </a>
                 </li>
 

@@ -27,7 +27,7 @@
                     <a href="{{ route('owner.customers') }}" class="btn btn-outline-dark btn-sm px-3 shadow-sm d-flex align-items-center gap-1" style="border-radius: 8px;">
                         <i class="fa-solid fa-address-book"></i> Contacts
                     </a>
-                    <a href="{{ route('owner.sms') }}" class="btn btn-dark btn-sm px-3 shadow-sm d-flex align-items-center gap-1" style="border-radius: 8px; background-color: #0f172a; border-color: #0f172a;">
+                    <a href="{{ route('admin.sms.index') }}" class="btn btn-dark btn-sm px-3 shadow-sm d-flex align-items-center gap-1" style="border-radius: 8px; background-color: #0f172a; border-color: #0f172a;">
                         <i class="fa-solid fa-paper-plane"></i> Send SMS Update
                     </a>
                 </div>

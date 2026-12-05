@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'philsms' => [
+        'mode' => env('SMS_MODE', 'log'),
+        'api_token' => env('PHILSMS_API_TOKEN'),
+        'sender_id' => env('PHILSMS_SENDER_ID', 'PhilSMS'),
+    ],
+
 ];

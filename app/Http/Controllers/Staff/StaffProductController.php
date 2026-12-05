@@ -9,56 +9,79 @@ use App\Models\Category;
 
 class StaffProductController extends Controller
 {
-    // Ipinapakita ang Product Inventory List
     public function index(Request $request)
     {
         $user = Auth::user();
-        $branchId = $user->branch_id ?? null;
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'location' => ['nullable', 'string', 'max:255'],
+        ]);
+        $branchId = $user->branch_id;
 
-        $query = Product::with(['category', 'inventories' => function($q) use ($branchId) {
-            if ($branchId) {
-                $q->where('branch_id', $branchId);
+        $query = Product::with([
+            'category',
+            'images',
+            'inventories' => function ($query) use ($branchId) {
+                if ($branchId) {
+                    $query->where('branch_id', $branchId);
+                }
+                $query->with('branch');
             }
-        }]);
+        ]);
 
-        // Search filter para sa pangalan o SKU
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('sku', 'like', "%{$search}%");
+        if (!empty($validated['search'])) {
+            $search = trim($validated['search']);
+            $query->where(function ($query) use ($search) {
+                $query->where('name', 'like', "%{$search}%")
+                    ->orWhere('sku', 'like', "%{$search}%");
             });
         }
 
-        // Category filter
-        if ($request->filled('category_id')) {
-            $query->where('category_id', $request->category_id);
+        if (!empty($validated['category_id'])) {
+            $query->where('category_id', $validated['category_id']);
         }
 
-        // I-filter na dapat ay may inventory record sa branch na ito
+        if (!empty($validated['location'])) {
+            $location = trim($validated['location']);
+            $query->where('location', 'like', "%{$location}%");
+        }
+
         if ($branchId) {
-            $query->whereHas('inventories', function($q) use ($branchId) {
-                $q->where('branch_id', $branchId);
+            $query->whereHas('inventories', function ($query) use ($branchId) {
+                $query->where('branch_id', $branchId);
             });
         }
 
-        $products = $query->orderBy('sku', 'asc')->paginate(10)->appends($request->query());
-        $categories = Category::all();
+        $products = $query->orderBy('name')->paginate(12)->withQueryString();
+        $categories = Category::orderBy('name')->get();
 
         return view('staff.products.index', compact('products', 'categories', 'user'));
     }
 
-    // Ipinapakita ang Product Details page
     public function show($id)
     {
         $user = Auth::user();
-        $branchId = $user->branch_id ?? null;
+        $branchId = $user->branch_id;
 
-        $product = Product::with(['category', 'inventories' => function($q) use ($branchId) {
-            if ($branchId) {
-                $q->where('branch_id', $branchId);
-            }
-        }])->findOrFail($id);
+        $query = Product::with([
+            'category',
+            'images',
+            'inventories' => function ($query) use ($branchId) {
+                if ($branchId) {
+                    $query->where('branch_id', $branchId);
+                }
+                $query->with('branch');
+            },
+        ]);
+
+        if ($branchId) {
+            $query->whereHas('inventories', function ($query) use ($branchId) {
+                $query->where('branch_id', $branchId);
+            });
+        }
+
+        $product = $query->findOrFail($id);
 
         return view('staff.products.show', compact('product', 'user'));
     }
