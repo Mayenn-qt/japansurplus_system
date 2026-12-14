@@ -12,7 +12,7 @@ class UserSeeder extends Seeder
     public function run(): void
     {
         $branches = Branch::query()->whereIn('branch_name', [
-            'Sorsogon Branch',
+            'Main Branch',
             'Juban Branch',
             'Masbate Branch',
         ])->get()->keyBy('branch_name');
@@ -29,9 +29,9 @@ class UserSeeder extends Seeder
 
         foreach ([
             [
-                'name' => 'Sorsogon Staff',
+                'name' => 'Main Branch Staff',
                 'email' => 'staffmain@ohaiyojapan.com',
-                'branch' => 'Sorsogon Branch',
+                'branch' => 'Main Branch',
                 'password' => 'main_ohaiyojapan',
             ],
             [

@@ -83,7 +83,7 @@ class StaffProductCatalogTest extends TestCase
         $this->get(route('staff.products.show', $product->id))
             ->assertOk()
             ->assertSee($branch->branch_name)
-            ->assertSee('5 units');
+        ->assertSee('5 singles');
     }
 
     private function makeCatalogProduct(): array

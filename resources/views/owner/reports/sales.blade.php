@@ -167,6 +167,7 @@
                                 <thead class="bg-light text-muted text-uppercase" style="font-size: 10px;">
                                     <tr>
                                         <th class="py-2">Branch</th>
+                                        <th class="py-2">Items / sets</th>
                                         <th class="py-2">Total</th>
                                         <th class="pe-3 py-2">Date</th>
                                     </tr>
@@ -175,11 +176,21 @@
                                     @forelse($recentSales ?? [] as $sale)
                                         <tr>
                                             <td>{{ $sale->branch?->branch_name ?? 'Unassigned' }}</td>
+                                            <td class="small">
+                                                @forelse($sale->items as $item)
+                                                    <span class="d-block">
+                                                        {{ $item->set_name ?: ($item->product?->name ?? 'Product removed') }}
+                                                        x{{ $item->quantity }} — ₱{{ number_format($item->price, 2) }} each
+                                                    </span>
+                                                @empty
+                                                    <span class="text-muted">No items recorded</span>
+                                                @endforelse
+                                            </td>
                                             <td class="fw-bold">₱{{ number_format($sale->total_amount, 2) }}</td>
                                             <td class="pe-3 text-muted" style="font-size: 11px;">{{ $sale->created_at?->format('M d, Y h:i A') }}</td>
                                         </tr>
                                     @empty
-                                        <tr><td colspan="3" class="text-center py-4 text-muted">No sales transactions recorded yet.</td></tr>
+                                        <tr><td colspan="4" class="text-center py-4 text-muted">No sales transactions recorded yet.</td></tr>
                                     @endforelse
                                 </tbody>
                             </table>

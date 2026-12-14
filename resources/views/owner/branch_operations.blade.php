@@ -66,7 +66,10 @@
                                                 <td class="ps-4 text-muted small">{{ $sale->created_at->format('M d, Y h:i A') }}</td>
                                                 <td class="text-secondary small">
                                                     @forelse($sale->items as $item)
-                                                        <span class="d-block">{{ $item->product?->name ?? 'Product removed' }} x{{ $item->quantity }}</span>
+                                                        <span class="d-block">
+                                                            {{ $item->set_name ?: ($item->product?->name ?? 'Product removed') }}
+                                                            x{{ $item->quantity }} — ₱{{ number_format($item->price, 2) }} each
+                                                        </span>
                                                     @empty
                                                         <span class="text-muted">No items recorded</span>
                                                     @endforelse

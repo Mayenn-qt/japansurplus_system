@@ -95,7 +95,7 @@ class InventoryController extends Controller
         $user = auth()->user();
         $userBranchId = $user->branch_id;
 
-        $query = Inventory::with(['product', 'branch'])
+        $query = Inventory::with(['product.locationTag', 'branch'])
             ->whereHas('product');
 
         if ($userBranchId) {

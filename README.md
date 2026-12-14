@@ -21,6 +21,12 @@ Laravel is a web application framework with expressive, elegant syntax. We belie
 
 Laravel is accessible, powerful, and provides tools required for large, robust applications.
 
+## Ohaiyo Japan inventory and POS workflows
+
+Run `php artisan migrate` to add normalized product location tags, production dates, bundle descriptions and per-branch quantities, discount rules, and stock-transfer approvals. Products and sales are entered through the application; the default database seeder does not create products, sales, discounts, or transfers.
+
+Owners can configure each bundle's counted quantity by branch. POS availability is capped by both that count and component inventory, and checkout decrements the bundle count and component stock together. New bundles created by staff are limited to their assigned branch. Owners can also configure discount rules and stock-transfer approvals from the management area. The centralized inventory view shows stock by branch. Manual POS discounts above `POS_MANUAL_DISCOUNT_LIMIT_PERCENT` (10% by default) require owner or manager credentials.
+
 ## Learning Laravel
 
 Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.

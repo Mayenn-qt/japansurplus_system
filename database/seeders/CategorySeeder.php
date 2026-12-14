@@ -16,6 +16,9 @@ class CategorySeeder extends Seeder
     {
         Category::firstOrCreate(['name' => 'Furniture']);
         Category::firstOrCreate(['name' => 'Kitchenware']);
+        Category::firstOrCreate(['name' => 'Chair']);
+        Category::firstOrCreate(['name' => 'Table']);
+        Category::firstOrCreate(['name' => 'Ceramics']);
         Category::firstOrCreate(['name' => 'Heavy Equipment & Machinery']);
         Category::firstOrCreate(['name' => 'Bags & Luggage']);
         Category::firstOrCreate(['name' => 'Tools & Equipment']);

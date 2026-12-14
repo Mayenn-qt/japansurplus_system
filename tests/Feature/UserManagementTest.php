@@ -27,7 +27,7 @@ class UserManagementTest extends TestCase
             ->assertOk()
             ->assertSeeText('Admin / Owner')
             ->assertSeeText('Branch Staff')
-            ->assertSeeText('Sorsogon Branch')
+            ->assertSeeText('Main Branch')
             ->assertSeeText('Juban Branch')
             ->assertSeeText('Masbate Branch');
 

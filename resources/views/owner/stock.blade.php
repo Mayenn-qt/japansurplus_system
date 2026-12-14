@@ -32,11 +32,15 @@
             @endif
 
             <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-    <div>
-        <h5 class="fw-bold mb-1 text-dark">Inventory Management</h5>
-        <p class="text-muted small mb-0">Monitor stock levels, branch-specific availability, item locations, and product conditions.</p>
-    </div>
-</div>
+                <div>
+                    <h5 class="fw-bold mb-1 text-dark">Inventory Management</h5>
+                    <p class="text-muted small mb-0">Monitor stock levels, branch-specific availability, item locations, and product conditions.</p>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{{ route('owner.stock.all') }}" class="btn btn-outline-secondary btn-sm">Centralized branch grid</a>
+                    <a href="{{ route('owner.stock-transfers.index') }}" class="btn btn-danger btn-sm">Stock transfers</a>
+                </div>
+            </div>
 
                 <!-- Filter Card -->
                 <div class="card mb-3 border-0 shadow-sm rounded-3">
@@ -123,7 +127,7 @@
                                             </div>
                                         </td>
                                         <td class="text-secondary py-2">{{ $item->branch?->branch_name ?? 'Unassigned' }}</td>
-                                        <td class="text-secondary py-2">{{ $product?->location ?? 'Not specified' }}</td>
+                                        <td class="text-secondary py-2">{{ $product?->locationTag?->name ?? ($product?->location ?: 'Location not tagged') }}</td>
                                         <td class="py-2">
                                             <span class="badge {{ $conditionClass }} fw-normal px-2 py-1 fs-8">{{ $product?->condition ?? 'Not specified' }}</span>
                                         </td>

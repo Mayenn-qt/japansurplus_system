@@ -91,39 +91,6 @@
                     </div>
                 </div>
 
-                <!-- 3. SMS API Settings Section -->
-                <div class="col-lg-6">
-                    <div class="card border-0 shadow-sm rounded-3 p-4 bg-white h-100">
-                        <div class="d-flex align-items-center mb-3 pb-2 border-bottom">
-                            <div class="bg-success-subtle text-success p-2 rounded-3 me-3"><i class="fa-solid fa-comments fa-lg"></i></div>
-                            <div>
-                                <h6 class="fw-bold text-dark mb-0">SMS API Settings</h6>
-                                <small class="text-muted">Configure your gateway API credentials for text broadcasts</small>
-                            </div>
-                        </div>
-                        <form>
-                            <div class="mb-3">
-                                <label class="form-label text-muted small fw-semibold">SMS Gateway Provider</label>
-                                <select class="form-select form-select-sm" style="border-radius: 8px;">
-                                    <option selected>Semaphore / PhilSMS</option>
-                                    <option>Twilio</option>
-                                    <option>Globe Labs API</option>
-                                </select>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label text-muted small fw-semibold">API Token / Secret Key</label>
-                                <input type="password" class="form-control form-control-sm" value="************************" style="border-radius: 8px;">
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label text-muted small fw-semibold">Sender ID / Name</label>
-                                <input type="text" class="form-control form-control-sm" value="OhaiyoSurplus" style="border-radius: 8px;">
-                            </div>
-                            <div class="text-end mt-4">
-                                <button type="submit" class="btn btn-dark btn-sm px-4 py-2 shadow-sm" style="border-radius: 8px; background-color: #0f172a;"><i class="fa-solid fa-plug me-1"></i> Save API Settings</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
             </div>
 
         </div>

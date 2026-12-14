@@ -34,7 +34,15 @@
                         <input type="search" name="search" value="{{ request('search') }}" placeholder="Search..." aria-label="Search name, SKU, or location" autocomplete="off">
                     </div>
 
-                    
+                    <div class="mb-3">
+                        <select name="location_tag" class="form-select form-select-sm" aria-label="Filter by item location" onchange="this.form.requestSubmit()">
+                            <option value="">All item locations</option>
+                            @foreach($locationTags as $locationTag)
+                                <option value="{{ $locationTag }}" @selected(request('location_tag') === $locationTag)>{{ $locationTag }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
                     <div class="pos-categories" aria-label="Filter by category">
                         <input type="hidden" name="category_id" id="categoryIdInput" value="{{ request('category_id') }}">
 
@@ -54,11 +62,54 @@
                             @php
                                 $stockRecord = $product->inventories->first();
                                 $currentStock = (int) ($stockRecord?->current_stock ?? 0);
+                                $inspectionImageUrls = collect([$product->image])
+                                    ->filter()
+                                    ->merge($product->images->pluck('image'))
+                                    ->unique()
+                                    ->map(fn ($imagePath) => asset('images/products/' . basename($imagePath)))
+                                    ->values()
+                                    ->all();
+                                $inspectionImagesJson = json_encode($inspectionImageUrls, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG);
+                                $inspectionCondition = $product->condition ?: 'Not specified';
+                                $inspectionRemarks = $product->remarks ?: 'No additional notes.';
+                                $posSetOptions = $product->category?->supportsProductSets()
+                                    ? $product->sets->map(function ($set) use ($product, $currentStock) {
+                                    return [
+                                        'id' => (int) $set->id,
+                                        'name' => $set->name,
+                                        'description' => $set->description,
+                                        'price' => (float) $set->set_price,
+                                        'items_per_bundle' => $set->items_per_bundle,
+                                        'components' => [[
+                                            'id' => (int) $product->id,
+                                            'name' => $product->name,
+                                            'quantity' => $set->items_per_bundle,
+                                            'stock' => $currentStock,
+                                        ]],
+                                    ];
+                                })->values()
+                                    : collect();
                             @endphp
                             <article class="pos-product">
                                 <div class="pos-product-image">
-                                    @if($product->image)
-                                        <img src="{{ asset('images/products/' . basename($product->image)) }}" alt="{{ $product->name }}" loading="lazy">
+                                    @if($inspectionImageUrls)
+                                        <button
+                                            type="button"
+                                            class="border-0 p-0 bg-transparent w-100 h-100 image-inspection-trigger"
+                                            data-image-inspection-trigger
+                                            data-image-inspection-title="{{ $product->name }}"
+                                            data-image-inspection-condition="{{ $inspectionCondition }}"
+                                            data-image-inspection-remarks="{{ $inspectionRemarks }}"
+                                            data-image-inspection-images="{{ $inspectionImagesJson }}"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#imageInspectionModal"
+                                            aria-label="Inspect photos and condition of {{ $product->name }}"
+                                        >
+                                            <img src="{{ $inspectionImageUrls[0] }}" alt="{{ $product->name }}" loading="lazy">
+                                            <span class="image-inspection-indicator" aria-hidden="true">
+                                                <i class="fa-solid fa-magnifying-glass-plus"></i>
+                                            </span>
+                                        </button>
                                     @else
                                         <i class="fa-solid fa-box-open text-secondary" aria-hidden="true" style="font-size: 25px;"></i>
                                     @endif
@@ -68,14 +119,43 @@
                                 </div>
                                 <div class="pos-product-body">
                                     <h3 class="pos-product-name" title="{{ $product->name }}">{{ $product->name }}</h3>
-                                    <span class="pos-product-location">{{ $product->location ?? 'Not specified' }}</span>
+                                    <span class="badge text-bg-light border text-secondary fw-normal mb-2">
+                                        <i class="fa-solid fa-location-dot me-1" aria-hidden="true"></i>{{ $product->locationTag?->name ?? ($product->location ?: 'Location not tagged') }}
+                                    </span>
                                     <div class="pos-product-footer">
-                                        <span class="pos-price">₱{{ number_format($product->price, 2) }}</span>
+                                        <span class="pos-price">Single ₱{{ number_format($product->sale_price ?? $product->price, 2) }}</span>
                                         <div class="pos-product-actions">
-                                            <button type="button" onclick="addToCart({{ $product->id }}, '{{ addslashes($product->name) }}', {{ $product->price }}, {{ $currentStock }})" class="pos-add-button" {{ $currentStock <= 0 ? 'disabled' : '' }} title="Add paid item" aria-label="Add {{ $product->name }} to order">
+                                            <button
+                                                type="button"
+                                                class="pos-add-button"
+                                                data-add-product
+                                                data-product-id="{{ $product->id }}"
+                                                data-product-name="{{ $product->name }}"
+                                                data-product-price="{{ $product->sale_price ?? $product->price }}"
+                                                data-product-category-id="{{ $product->category_id }}"
+                                                data-product-condition="{{ $product->condition }}"
+                                                data-product-stock="{{ $currentStock }}"
+                                                data-product-sets="{{ $posSetOptions->toJson() }}"
+                                                {{ $currentStock <= 0 ? 'disabled' : '' }}
+                                                title="Add paid item"
+                                                aria-label="Add {{ $product->name }} to order"
+                                            >
                                                 <i class="fa-solid fa-plus" aria-hidden="true"></i> Add
                                             </button>
-                                            <button type="button" onclick="addFreeItem({{ $product->id }}, '{{ addslashes($product->name) }}', {{ $currentStock }})" class="pos-gift-button" {{ $currentStock <= 0 ? 'disabled' : '' }} title="Add free item" aria-label="Add {{ $product->name }} as a free item">
+                                            <button
+                                                type="button"
+                                                data-add-free-product
+                                                data-product-id="{{ $product->id }}"
+                                                data-product-name="{{ $product->name }}"
+                                                data-product-price="{{ $product->sale_price ?? $product->price }}"
+                                                data-product-category-id="{{ $product->category_id }}"
+                                                data-product-condition="{{ $product->condition }}"
+                                                data-product-stock="{{ $currentStock }}"
+                                                class="pos-gift-button"
+                                                {{ $currentStock <= 0 ? 'disabled' : '' }}
+                                                title="Add free item"
+                                                aria-label="Add {{ $product->name }} as a free item"
+                                            >
                                                 <i class="fa-solid fa-gift" aria-hidden="true"></i>
                                             </button>
                                         </div>
@@ -134,6 +214,23 @@
 
     </div>
 
+    <div class="modal fade" id="productChoiceModal" tabindex="-1" aria-labelledby="productChoiceModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header">
+                    <div>
+                        <h2 class="modal-title fs-5 fw-bold" id="productChoiceModalLabel">Choose how to add this product</h2>
+                        <div class="small text-muted" id="productChoiceProductName"></div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-grid gap-2" id="productChoiceList"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="modal fade" id="checkoutModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-lg">
             <div class="modal-content border-0 shadow-lg" style="border-radius: 18px;">
@@ -154,7 +251,26 @@
                                 <div class="d-flex justify-content-between mb-2"><span class="text-muted">Total</span><strong id="checkoutTotal">₱0.00</strong></div>
                                 <div class="mb-3">
                                     <label class="form-label fw-semibold">Discount</label>
-                                    <div class="input-group"><span class="input-group-text">₱</span><input type="number" min="0" step="0.01" name="discount" id="manualDiscount" class="form-control" value="0" oninput="updateCheckoutTotals()"></div>
+                                    <select name="discount_id" id="discountRule" class="form-select mb-2" onchange="updateCheckoutTotals()">
+                                        <option value="">No discount rule</option>
+                                        @foreach($discounts as $discount)
+                                            <option
+                                                value="{{ $discount->id }}"
+                                                data-type="{{ $discount->discount_type }}"
+                                                data-value="{{ $discount->discount_value }}"
+                                                data-minimum="{{ $discount->min_purchase }}"
+                                                data-category="{{ $discount->category_id }}"
+                                                data-condition="{{ $discount->applicable_condition }}"
+                                            >{{ $discount->name }} ({{ $discount->discount_type === 'percentage' ? $discount->discount_value . '%' : '₱' . number_format($discount->discount_value, 2) }}, min ₱{{ number_format($discount->min_purchase, 2) }})</option>
+                                        @endforeach
+                                    </select>
+                                    <div class="input-group"><span class="input-group-text">₱</span><input type="number" min="0" step="0.01" name="discount" id="manualDiscount" data-discount-limit="{{ config('pos.manual_discount_limit_percent', 10) }}" class="form-control" value="0" oninput="updateCheckoutTotals()"></div>
+                                    <small class="form-text text-muted">Manual discounts above {{ config('pos.manual_discount_limit_percent', 10) }}% of the bill require an owner or manager login.</small>
+                                </div>
+                                <div id="discountAuthorizationFields" class="border rounded-3 p-3 mb-3" hidden>
+                                    <div class="small fw-semibold mb-2">Manager authorization required</div>
+                                    <input type="email" name="authorization_email" class="form-control mb-2" placeholder="Owner or manager email" autocomplete="username">
+                                    <input type="password" name="password" class="form-control" placeholder="Authorization password" autocomplete="current-password">
                                 </div>
                                 <div class="d-flex justify-content-between mb-3"><span class="text-muted">Amount Due</span><strong class="text-danger" id="checkoutDue">₱0.00</strong></div>
                                 <div class="mb-3">
@@ -171,5 +287,8 @@
         </div>
     </div>
 
+    @include('staff.partials.image-inspection-modal')
+
     <script src="{{ asset('js/pos.js') }}"></script>
+    <script src="{{ asset('js/image-inspection.js') }}"></script>
 @endsection

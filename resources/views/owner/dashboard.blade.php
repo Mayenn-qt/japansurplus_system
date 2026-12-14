@@ -27,9 +27,6 @@
                     <a href="{{ route('owner.customers') }}" class="btn btn-outline-dark btn-sm px-3 shadow-sm d-flex align-items-center gap-1" style="border-radius: 8px;">
                         <i class="fa-solid fa-address-book"></i> Contacts
                     </a>
-                    <a href="{{ route('admin.sms.index') }}" class="btn btn-dark btn-sm px-3 shadow-sm d-flex align-items-center gap-1" style="border-radius: 8px; background-color: #0f172a; border-color: #0f172a;">
-                        <i class="fa-solid fa-paper-plane"></i> Send SMS Update
-                    </a>
                 </div>
             </div>
             
@@ -117,7 +114,10 @@
                                     <td class="py-3 px-3 fw-semibold text-dark">{{ $sale->user?->name ?? 'Walk-in Customer' }}</td>
                                     <td class="py-3 px-3 text-muted">
                                         @forelse($sale->items as $item)
-                                            <span class="d-block">{{ $item->product?->name ?? 'Product removed' }} x{{ $item->quantity }}</span>
+                                            <span class="d-block">
+                                                {{ $item->set_name ?: ($item->product?->name ?? 'Product removed') }}
+                                                x{{ $item->quantity }} — ₱{{ number_format($item->price, 2) }} each
+                                            </span>
                                         @empty
                                             <span>Items unavailable</span>
                                         @endforelse

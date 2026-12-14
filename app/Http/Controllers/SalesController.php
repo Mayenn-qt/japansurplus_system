@@ -32,7 +32,7 @@ class SalesController extends Controller
             ->take(10)
             ->get();
         $recentSales = (clone $sales)
-            ->with('branch')
+            ->with(['branch', 'items.product'])
             ->latest()
             ->paginate(10)
             ->withQueryString();
@@ -107,18 +107,26 @@ class SalesController extends Controller
 
         return response()->streamDownload(function () use ($filters) {
             $output = fopen('php://output', 'w');
-            fputcsv($output, ['Transaction', 'Date', 'Branch', 'Staff', 'Order type', 'Subtotal', 'Discount', 'Total']);
+            fputcsv($output, ['Transaction', 'Date', 'Branch', 'Staff', 'Order type', 'Items', 'Subtotal', 'Discount', 'Total']);
 
             $this->filteredSalesQuery($filters)
-                ->with(['branch', 'user'])
+                ->with(['branch', 'user', 'items.product'])
                 ->chunkById(500, function ($sales) use ($output) {
                     foreach ($sales as $sale) {
+                        $items = $sale->items->map(fn ($item) => sprintf(
+                            '%s x%d @ %s',
+                            $item->set_name ?: ($item->product?->name ?? 'Product removed'),
+                            $item->quantity,
+                            number_format((float) $item->price, 2, '.', '')
+                        ))->implode('; ');
+
                         fputcsv($output, [
                             $sale->id,
                             $sale->created_at?->format('Y-m-d H:i:s'),
                             $sale->branch?->branch_name ?? 'Unassigned',
                             $sale->user?->name ?? 'Unassigned',
                             $sale->order_type,
+                            $items,
                             $sale->subtotal,
                             $sale->discount,
                             $sale->total_amount,

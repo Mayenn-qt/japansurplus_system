@@ -23,4 +23,10 @@ class Branch extends Model
     {
         return $this->hasMany(Sale::class);
     }
+
+    public function productSets()
+    {
+        return $this->belongsToMany(ProductSet::class, 'product_set_branches')
+            ->withPivot('quantity');
+    }
 }

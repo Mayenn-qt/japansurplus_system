@@ -6,7 +6,15 @@ use Illuminate\Database\Eloquent\Model;
 
 class SaleItem extends Model
 {
-    protected $fillable = ['sale_id', 'product_id', 'quantity', 'price', 'total'];
+    protected $fillable = [
+        'sale_id',
+        'product_id',
+        'product_set_id',
+        'set_name',
+        'quantity',
+        'price',
+        'total',
+    ];
 
     protected static function booted(): void
     {
@@ -23,5 +31,10 @@ class SaleItem extends Model
     public function sale()
     {
         return $this->belongsTo(Sale::class);
+    }
+
+    public function productSet()
+    {
+        return $this->belongsTo(ProductSet::class);
     }
 }

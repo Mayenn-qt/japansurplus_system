@@ -12,9 +12,9 @@ class BranchSeeder extends Seeder
         Branch::updateOrCreate(
             ['id' => 1],
             [
-                'branch_name' => 'Sorsogon Branch',
-                'address' => 'Pangpang',
-                'email' => 'sorsogon@ohaiyojapan.com',
+                'branch_name' => 'Main Branch',
+                'address' => 'Main',
+                'email' => 'main@ohaiyojapan.com',
             ]
         );
 

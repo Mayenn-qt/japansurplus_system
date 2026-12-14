@@ -155,7 +155,7 @@
                                     </span>
                                 </td>
                                 <td class="py-3 px-4 text-secondary">
-                                    {{ $stock->product->location ?? 'Not specified' }}
+                                    {{ $stock->product->locationTag?->name ?? ($stock->product->location ?: 'Location not tagged') }}
                                     <span class="text-muted small d-block">{{ $stock->branch->branch_name ?? 'Unassigned' }}</span>
                                 </td>
                                 <td class="py-3 px-4">

@@ -14,7 +14,7 @@
             <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
                 <div>
                     <h4 class="fw-bold mb-1 text-dark">Customer Contacts</h4>
-                    <p class="text-muted mb-0" style="font-size: 13px;">Manage customer details for branch updates and SMS notifications.</p>
+                    <p class="text-muted mb-0" style="font-size: 13px;">Manage customer contact details.</p>
                 </div>
                 <button type="button" class="btn btn-danger px-3 py-2 fw-semibold" data-bs-toggle="modal" data-bs-target="#addCustomerModal">
                     <i class="fa-solid fa-plus me-1"></i> Add Customer

@@ -55,6 +55,22 @@
                 </li>
 
                 <li class="nav-item">
+                    <a class="{{ request()->routeIs('owner.stock-transfers.*') ? 'sidebar-link-active' : 'sidebar-link' }}"
+                        href="{{ route('owner.stock-transfers.index') }}">
+                        <i class="fa-solid fa-right-left sidebar-icon text-muted"></i>
+                        Stock Transfers
+                    </a>
+                </li>
+
+                <li class="nav-item">
+                    <a class="{{ request()->routeIs('owner.discounts.*') ? 'sidebar-link-active' : 'sidebar-link' }}"
+                        href="{{ route('owner.discounts.index') }}">
+                        <i class="fa-solid fa-tag sidebar-icon text-muted"></i>
+                        Discount Rules
+                    </a>
+                </li>
+
+                <li class="nav-item">
                     <a class="{{ request()->routeIs('owner.branch') ? 'sidebar-link-active' : 'sidebar-link' }}"
                         href="{{ route('owner.branch') }}">
                         <i class="fa-solid fa-shop sidebar-icon text-muted"></i>
@@ -104,20 +120,6 @@
                     <a class="{{ request()->routeIs('owner.reports.branchreport') ? 'sidebar-link-active' : 'sidebar-link' }}" href="{{ route('owner.reports.branchreport') }}">
                         <i class="fa-solid fa-shop sidebar-icon text-muted"></i>
                         Branch Performance
-                    </a>
-                </li>
-
-            </ul>
-
-            <!-- Communication -->
-            <div class="sidebar-label">COMMUNICATION</div>
-
-            <ul class="nav flex-column gap-1 mb-3">
-
-                <li class="nav-item">
-                        <a class="{{ request()->routeIs('admin.sms.*') ? 'sidebar-link-active' : 'sidebar-link' }}" href="{{ route('admin.sms.index') }}">
-                            <i class="fa-solid fa-comment-sms sidebar-icon text-muted"></i>
-                        SMS Announcements
                     </a>
                 </li>
 

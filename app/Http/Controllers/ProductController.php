@@ -11,22 +11,39 @@ use App\Models\ProductImage;
 use App\Models\Category;
 use App\Models\Branch;
 use App\Models\Inventory;
+use App\Models\LocationTag;
+use App\Models\ProductSet;
 use App\Models\SaleItem;
+use App\Services\ProductSetPhotoManager;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ProductController extends Controller
 {
+    public function __construct(private ProductSetPhotoManager $productSetPhotos)
+    {
+    }
+
     public function index(Request $request)
     {
         $user = Auth::user();
         
-        // Kinukuha natin ang total stock ng product sa lahat ng branches (o base sa napiling branch)
         $validated = $request->validate([
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'location_tag' => ['nullable', 'string', 'max:255'],
+            'selling_option' => ['nullable', 'in:individual,set_available'],
         ]);
         $branchId = $validated['branch_id'] ?? null;
 
-        $query = Product::with(['category', 'inventories', 'images'])
+        $query = Product::with([
+            'category',
+            'inventories.branch',
+            'images',
+            'locationTag',
+            'sets' => fn ($setQuery) => $setQuery
+                ->with(['items.product']),
+        ])
             ->addSelect([
                 'last_sold_at' => SaleItem::query()
                     ->select('sales.created_at')
@@ -47,12 +64,27 @@ class ProductController extends Controller
             $search = $request->search;
             $query->where(function($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                ->orWhere('sku', 'like', "%{$search}%");
+                ->orWhere('sku', 'like', "%{$search}%")
+                ->orWhere('location', 'like', "%{$search}%")
+                ->orWhereHas('locationTag', fn ($tagQuery) => $tagQuery->where('name', 'like', "%{$search}%"));
             });
         }
 
         if ($request->filled('category_id')) {
             $query->where('category_id', $request->category_id);
+        }
+
+        if (!empty($validated['location_tag'])) {
+            $query->where(function ($locationQuery) use ($validated) {
+                $locationQuery->where('location', $validated['location_tag'])
+                    ->orWhereHas('locationTag', fn ($tagQuery) => $tagQuery->where('name', $validated['location_tag']));
+            });
+        }
+
+        if (($validated['selling_option'] ?? null) === 'set_available') {
+            $query->whereBundleAvailableAtBranch($branchId);
+        } elseif (($validated['selling_option'] ?? null) === 'individual') {
+            $query->whereNoBundleAvailableAtBranch($branchId);
         }
 
         if ($branchId) {
@@ -80,15 +112,17 @@ class ProductController extends Controller
 
         $categories = Category::all();
         $branches = Branch::all();
+        $componentProducts = Product::orderBy('name')->get(['id', 'name', 'sku', 'price']);
+        $locationTags = LocationTag::orderBy('name')->pluck('name');
 
-        return view('owner.product', compact('products', 'user', 'categories', 'branches'));
+        return view('owner.product', compact('products', 'user', 'categories', 'branches', 'componentProducts', 'locationTags'));
     }
 
     public function stockManagement(Request $request)
     {
         $user = Auth::user();
         $branchId = $request->input('branch_id', 1);
-        $query = Inventory::with(['product.category', 'product.images', 'branch'])
+        $query = Inventory::with(['product.category', 'product.images', 'product.locationTag', 'branch'])
                           ->whereHas('product');
 
         if ($branchId !== '') {
@@ -143,34 +177,40 @@ class ProductController extends Controller
 
     public function allStocks(Request $request)
     {
-        $user = Auth::user();
-        $query = Inventory::with(['product.category', 'branch'])
-                          ->whereHas('product');
+        $filters = $request->validate([
+            'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'stock_level' => ['nullable', 'in:in_stock,out_of_stock'],
+            'search' => ['nullable', 'string', 'max:255'],
+        ]);
+        $query = Product::with(['category', 'locationTag', 'inventories.branch']);
 
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->whereHas('product', function($q) use ($search) {
+        if (!empty($filters['search'])) {
+            $search = trim($filters['search']);
+            $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                   ->orWhere('sku', 'like', "%{$search}%");
             });
         }
 
-        if ($request->filled('branch_id')) {
-            $query->where('branch_id', $request->branch_id);
+        if (!empty($filters['branch_id'])) {
+            $query->whereHas('inventories', fn ($inventoryQuery) => $inventoryQuery->where('branch_id', $filters['branch_id']));
         }
 
-        if ($request->filled('stock_level')) {
-            match ($request->stock_level) {
-                'in_stock' => $query->where('current_stock', '>', 0),
-                'out_of_stock' => $query->where('current_stock', 0),
+        if (!empty($filters['stock_level'])) {
+            $stockQuery = fn ($inventoryQuery) => $inventoryQuery
+                ->where('current_stock', '>', 0)
+                ->when(!empty($filters['branch_id']), fn ($branchQuery) => $branchQuery->where('branch_id', $filters['branch_id']));
+            match ($filters['stock_level']) {
+                'in_stock' => $query->whereHas('inventories', $stockQuery),
+                'out_of_stock' => $query->whereDoesntHave('inventories', $stockQuery),
                 default => null,
             };
         }
 
-        $stocks = $query->orderBy('branch_id')->latest()->paginate(15)->appends($request->query());
-        $branches = Branch::all();
+        $products = $query->orderBy('name')->paginate(15)->withQueryString();
+        $branches = Branch::orderBy('branch_name')->get();
 
-        return view('owner.stock_all', compact('stocks', 'user', 'branches'));
+        return view('owner.stock_all', compact('products', 'branches'));
     }
 
     public function store(Request $request)
@@ -183,12 +223,14 @@ class ProductController extends Controller
         'sale_price' => 'required|numeric|min:0',
         'condition' => 'nullable|string|max:255',
         'location' => 'nullable|string|max:255',
+        'production_date' => 'nullable|date',
         'remarks' => 'nullable|string',
         'stock' => 'required|array',
         'stock.*' => 'required|integer|min:0',
         'images' => 'nullable|array|max:10',
         'images.*' => 'image|mimes:jpeg,png,jpg,gif,webp|max:2048',
     ]);
+    $setOptions = $this->validateSetOptions($request);
 
     try {
         DB::beginTransaction();
@@ -210,8 +252,10 @@ class ProductController extends Controller
             'image' => $imageName,
             'condition' => $request->condition,
             'location' => $request->location,
+            'production_date' => $request->production_date,
             'remarks' => $request->remarks,
         ]);
+        $this->syncLocationTag($product, $request->input('location'));
 
         foreach ($uploadedImages as $index => $image) {
             if ($index === 0) {
@@ -235,6 +279,8 @@ class ProductController extends Controller
             ]);
         }
 
+        $this->syncSetOptions($product, $setOptions);
+
         DB::commit();
 
         return redirect()->route('owner.product')->with('success', 'Product added successfully!');
@@ -255,6 +301,7 @@ class ProductController extends Controller
             'sale_price' => 'required|numeric|min:0',
             'condition' => 'nullable|string|max:255',
             'location' => 'nullable|string|max:255',
+            'production_date' => 'nullable|date',
             'remarks' => 'nullable|string',
             'stock' => 'required|array',
             'stock.*' => 'required|integer|min:0',
@@ -262,6 +309,7 @@ class ProductController extends Controller
             'images' => 'nullable|array|max:10',
             'images.*' => 'image|mimes:jpeg,png,jpg,gif,webp|max:2048',
         ]);
+        $setOptions = $this->validateSetOptions($request, (int) $product->id);
 
         try {
             DB::beginTransaction();
@@ -296,8 +344,10 @@ class ProductController extends Controller
                 'image' => $imageName,
                 'condition' => $request->condition,
                 'location' => $request->location,
+                'production_date' => $request->production_date,
                 'remarks' => $request->remarks,
             ]);
+            $this->syncLocationTag($product, $request->input('location'));
 
             foreach ($request->input('stock', []) as $branchId => $currentStock) {
                 Inventory::updateOrCreate(
@@ -305,6 +355,8 @@ class ProductController extends Controller
                     ['current_stock' => $currentStock]
                 );
             }
+
+            $this->syncSetOptions($product, $setOptions);
 
             DB::commit();
 
@@ -314,5 +366,96 @@ class ProductController extends Controller
             DB::rollBack();
             return redirect()->back()->withErrors(['error' => 'May nangyaring mali sa pag-update: ' . $e->getMessage()])->withInput();
         }
+    }
+
+    private function validateSetOptions(Request $request, ?int $parentProductId = null): array
+    {
+        if (! $request->boolean('set_options_enabled')) {
+            return [];
+        }
+
+        $validated = $request->validate([
+            'set_options' => ['required', 'array', 'min:1', 'max:10'],
+            'set_options.*.id' => ['nullable', 'integer'],
+            'set_options.*.name' => ['required', 'string', 'max:150'],
+            'set_options.*.description' => ['nullable', 'string', 'max:2000'],
+            'set_options.*.set_price' => ['required', 'numeric', 'min:0'],
+            'set_options.*.items_per_bundle' => ['required', 'integer', 'min:1', 'max:999'],
+            'set_options.*.images' => ['nullable', 'array', 'max:10'],
+            'set_options.*.images.*' => ['image', 'mimes:jpeg,png,jpg,gif,webp', 'max:2048'],
+        ]);
+
+        $setOptions = $validated['set_options'] ?? [];
+        $existingSetIds = $parentProductId === null
+            ? collect()
+            : ProductSet::where('product_id', $parentProductId)->pluck('id')->map(fn ($id) => (int) $id);
+        $submittedSetIds = collect();
+
+        foreach ($setOptions as $index => $setOption) {
+            if (isset($setOption['id'])) {
+                $setId = (int) $setOption['id'];
+                if ($parentProductId === null || ! $existingSetIds->contains($setId)) {
+                    throw ValidationException::withMessages([
+                        "set_options.{$index}.id" => 'The selected set does not belong to this product.',
+                    ]);
+                }
+                if ($submittedSetIds->contains($setId)) {
+                    throw ValidationException::withMessages([
+                        "set_options.{$index}.id" => 'A set option may only be submitted once.',
+                    ]);
+                }
+                $submittedSetIds->push($setId);
+            }
+
+        }
+
+        return $setOptions;
+    }
+
+    private function syncSetOptions(Product $product, array $setOptions): void
+    {
+        $existingSets = $product->sets()->get()->keyBy('id');
+        $retainedSetIds = [];
+
+        foreach ($setOptions as $setOption) {
+            $productSet = isset($setOption['id'])
+                ? $existingSets->get((int) $setOption['id'])
+                : null;
+
+            if ($productSet) {
+                $productSet->update([
+                    'name' => $setOption['name'],
+                    'description' => $setOption['description'] ?? null,
+                    'set_price' => $setOption['set_price'],
+                ]);
+            } else {
+                $productSet = $product->sets()->create([
+                    'name' => $setOption['name'],
+                    'description' => $setOption['description'] ?? null,
+                    'set_price' => $setOption['set_price'],
+                ]);
+            }
+
+            $this->productSetPhotos->sync($productSet, $setOption['images'] ?? []);
+            $productSet->items()->delete();
+            $productSet->items()->create([
+                'product_id' => $product->id,
+                'quantity' => (int) $setOption['items_per_bundle'],
+            ]);
+            $retainedSetIds[] = (int) $productSet->id;
+        }
+
+        foreach ($existingSets->except($retainedSetIds) as $removedSet) {
+            $this->productSetPhotos->delete($removedSet);
+            $removedSet->delete();
+        }
+    }
+
+    private function syncLocationTag(Product $product, ?string $location): void
+    {
+        $name = trim((string) $location);
+        $tag = $name === '' ? null : LocationTag::firstOrCreate(['name' => $name]);
+
+        $product->forceFill(['location_tag_id' => $tag?->id])->save();
     }
 }

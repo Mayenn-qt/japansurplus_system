@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Product;
 use App\Models\Category;
+use App\Models\LocationTag;
 
 class StaffProductController extends Controller
 {
@@ -16,12 +17,15 @@ class StaffProductController extends Controller
             'search' => ['nullable', 'string', 'max:255'],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
             'location' => ['nullable', 'string', 'max:255'],
+            'selling_option' => ['nullable', 'in:individual,set_available'],
         ]);
         $branchId = $user->branch_id;
 
         $query = Product::with([
             'category',
             'images',
+            'sets.items',
+            'locationTag',
             'inventories' => function ($query) use ($branchId) {
                 if ($branchId) {
                     $query->where('branch_id', $branchId);
@@ -43,8 +47,16 @@ class StaffProductController extends Controller
         }
 
         if (!empty($validated['location'])) {
-            $location = trim($validated['location']);
-            $query->where('location', 'like', "%{$location}%");
+            $query->where(function ($locationQuery) use ($validated) {
+                $locationQuery->where('location', $validated['location'])
+                    ->orWhereHas('locationTag', fn ($tagQuery) => $tagQuery->where('name', $validated['location']));
+            });
+        }
+
+        if (($validated['selling_option'] ?? null) === 'set_available') {
+            $query->whereBundleAvailableAtBranch($branchId);
+        } elseif (($validated['selling_option'] ?? null) === 'individual') {
+            $query->whereNoBundleAvailableAtBranch($branchId);
         }
 
         if ($branchId) {
@@ -55,8 +67,9 @@ class StaffProductController extends Controller
 
         $products = $query->orderBy('name')->paginate(12)->withQueryString();
         $categories = Category::orderBy('name')->get();
+        $locationTags = LocationTag::orderBy('name')->pluck('name');
 
-        return view('staff.products.index', compact('products', 'categories', 'user'));
+        return view('staff.products.index', compact('products', 'categories', 'locationTags', 'user'));
     }
 
     public function show($id)
@@ -67,6 +80,8 @@ class StaffProductController extends Controller
         $query = Product::with([
             'category',
             'images',
+            'sets.items',
+            'locationTag',
             'inventories' => function ($query) use ($branchId) {
                 if ($branchId) {
                     $query->where('branch_id', $branchId);

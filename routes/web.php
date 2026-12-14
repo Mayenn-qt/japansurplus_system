@@ -9,12 +9,14 @@ use App\Http\Controllers\SalesController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\BranchReportController;
-use App\Http\Controllers\SmsController;
+use App\Http\Controllers\ProductSetController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\StaffSalesController;
 use App\Http\Controllers\Staff\StaffProductController;
 use App\Http\Controllers\Staff\PosController;
+use App\Http\Controllers\DiscountController;
+use App\Http\Controllers\StockTransferController;
 
 /*
 |--------------------------------------------------------------------------
@@ -46,11 +48,25 @@ Route::middleware(['auth', 'role:owner'])->prefix('owner')->group(function () {
     Route::get('/product', [ProductController::class, 'index'])->name('owner.product');
     Route::post('/product', [ProductController::class, 'store'])->name('owner.product.store');
     Route::put('/products/{id}', [ProductController::class, 'update'])->name('owner.product.update');
+    Route::get('/products/{product}/sets', [ProductSetController::class, 'index'])->name('owner.product-sets.index');
+    Route::get('/products/{product}/sets/create', [ProductSetController::class, 'create'])->name('owner.product-sets.create');
+    Route::post('/products/{product}/sets', [ProductSetController::class, 'store'])->name('owner.product-sets.store');
+    Route::get('/product-sets/{productSet}/edit', [ProductSetController::class, 'edit'])->name('owner.product-sets.edit');
+    Route::put('/product-sets/{productSet}', [ProductSetController::class, 'update'])->name('owner.product-sets.update');
+    Route::delete('/product-sets/{productSet}', [ProductSetController::class, 'destroy'])->name('owner.product-sets.destroy');
     
     // Stock Management & Backend Actions
     Route::get('/stock', [ProductController::class, 'stockManagement'])->name('owner.stock');
     Route::put('/inventory/{inventory}/stock', [InventoryController::class, 'updateStock'])->name('owner.inventory.stock');
     Route::get('/stock/all', [ProductController::class, 'allStocks'])->name('owner.stock.all');
+    Route::get('/stock-transfers', [StockTransferController::class, 'index'])->name('owner.stock-transfers.index');
+    Route::post('/stock-transfers', [StockTransferController::class, 'store'])->name('owner.stock-transfers.store');
+    Route::post('/stock-transfers/{stockTransfer}/approve', [StockTransferController::class, 'approve'])->name('owner.stock-transfers.approve');
+    Route::post('/stock-transfers/{stockTransfer}/reject', [StockTransferController::class, 'reject'])->name('owner.stock-transfers.reject');
+    Route::get('/discounts', [DiscountController::class, 'index'])->name('owner.discounts.index');
+    Route::post('/discounts', [DiscountController::class, 'store'])->name('owner.discounts.store');
+    Route::put('/discounts/{discount}', [DiscountController::class, 'update'])->name('owner.discounts.update');
+    Route::delete('/discounts/{discount}', [DiscountController::class, 'destroy'])->name('owner.discounts.destroy');
 
     Route::get('/branches', [BranchController::class, 'branch'])->name('owner.branch'); 
     Route::get('/branches/{branch}/operations', [BranchController::class, 'operations'])->name('owner.branch.operations');
@@ -70,9 +86,6 @@ Route::middleware(['auth', 'role:owner'])->prefix('owner')->group(function () {
     Route::get('/reports/branch/export', [BranchReportController::class, 'exportBranchReport'])->name('owner.reports.branchreport.export');
     Route::get('/reports/branch', [BranchReportController::class, 'branchReport'])->name('owner.reports.branchreport');
 
-    // Keep the previous owner URL available as a redirect.
-    Route::redirect('/sms', '/admin/sms')->name('owner.sms');
-
     // System (Settings)
     Route::get('/settings', [SettingController::class, 'setting'])->name('owner.settings');
 
@@ -80,12 +93,6 @@ Route::middleware(['auth', 'role:owner'])->prefix('owner')->group(function () {
     Route::get('/sales-recording', [SalesController::class, 'index'])->name('owner.salesrecording');
     Route::get('/profile', [ProductController::class, 'profile'])->name('owner.profile');
 });
-
-Route::middleware(['auth', 'role:owner'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/sms', [SmsController::class, 'index'])->name('sms.index');
-    Route::post('/sms/send', [SmsController::class, 'send'])->name('sms.send');
-});
-
 
 /*
 |--------------------------------------------------------------------------
@@ -103,6 +110,12 @@ Route::middleware(['auth', 'role:staff'])->prefix('staff')->group(function () {
     Route::post('/sales/store', [StaffSalesController::class, 'store'])->name('staff.sales.store'); // <--- Idinagdag para sa pag-record ng sale/checkout
     // Products
     Route::get('/products', [StaffProductController::class, 'index'])->name('staff.products.index');
+    Route::get('/products/{product}/sets', [ProductSetController::class, 'index'])->name('staff.product-sets.index');
+    Route::get('/products/{product}/sets/create', [ProductSetController::class, 'create'])->name('staff.product-sets.create');
+    Route::post('/products/{product}/sets', [ProductSetController::class, 'store'])->name('staff.product-sets.store');
+    Route::get('/product-sets/{productSet}/edit', [ProductSetController::class, 'edit'])->name('staff.product-sets.edit');
+    Route::put('/product-sets/{productSet}', [ProductSetController::class, 'update'])->name('staff.product-sets.update');
+    Route::delete('/product-sets/{productSet}', [ProductSetController::class, 'destroy'])->name('staff.product-sets.destroy');
     Route::get('/products/{id}', [StaffProductController::class, 'show'])->name('staff.products.show');
 
     // Inventory
